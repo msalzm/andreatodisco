@@ -61,7 +61,8 @@ html, body{
   gap: 28px;
 }
 
-.nav-links a{
+.nav-links a,
+.contact-email{
   color: var(--text2);
   text-decoration: none;
   font-size: clamp(13px, 2.2vw, 22px);
