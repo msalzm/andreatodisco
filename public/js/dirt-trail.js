@@ -4,6 +4,7 @@
 (() => {
   const SOIL = ["#4a3a2c", "#5b4636", "#6e5440", "#7a5c45", "#8b6b4f", "#a68a6d"];
   const PEBBLE = ["#9c8468", "#b29a7c", "#7d6a55"];
+  const TRAIL_SOIL = ["#4e3219", "#5a3a1e", "#6b4423", "#7a4e2a", "#8a5a32"]; // warm browns, no greys
 
   // Trail
   const LIFE = 2600;   // ms until a speck has fully faded
@@ -133,27 +134,18 @@
   }
 
   function stamp(x, y, dx, dy, t) {
-    // Soft, wide base so overlapping stamps build up a trodden track.
-    add({ x, y, r: rand(WIDTH * 0.7, WIDTH), c: "#3b2c20", a: 0.05, t });
-
-    // Loose soil scattered across the width of the path, denser in the middle.
-    for (let i = 0; i < 6; i++) {
+    // Only brown dots of soil scattered across the path, denser in the middle.
+    for (let i = 0; i < 7; i++) {
       const off = (Math.random() + Math.random() - 1) * WIDTH;
       const along = rand(-STEP, STEP);
       add({
         x: x - dy * off + dx * along,
         y: y + dx * off + dy * along,
         r: rand(0.5, 2.2),
-        c: pick(SOIL),
-        a: rand(0.45, 0.9),
+        c: pick(TRAIL_SOIL),
+        a: rand(0.55, 0.95),
         t,
       });
-    }
-
-    // The occasional pebble.
-    if (Math.random() < 0.06) {
-      const off = (Math.random() * 2 - 1) * WIDTH;
-      add({ x: x - dy * off, y: y + dx * off, r: rand(1.8, 3.2), c: pick(PEBBLE), a: 0.95, t });
     }
   }
 
