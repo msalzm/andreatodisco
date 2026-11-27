@@ -20,6 +20,12 @@
   const canvas = document.createElement("canvas");
   canvas.className = "dirt-trail";
   canvas.setAttribute("aria-hidden", "true");
+  // Styled here rather than in the CSS: if the canvas ever renders without
+  // these (e.g. a stale cached stylesheet), it sits in the page at its full
+  // pixel size and makes the page scroll. Above the photo, below the nav/title.
+  canvas.style.cssText =
+    "position:fixed;inset:0;width:100%;height:100%;display:block;" +
+    "pointer-events:none;z-index:1;mix-blend-mode:multiply;";
   document.body.appendChild(canvas);
   const ctx = canvas.getContext("2d");
 
