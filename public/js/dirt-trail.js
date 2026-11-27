@@ -1,25 +1,15 @@
-// Dirt effects on the hero photo:
-//  1. the mouse leaves a fading dirt path on the background (not on the anchor)
-//  2. crumbs of soil keep crumbling off the underside of the anchor
+// Crumbs of soil come loose from the underside of the anchor on the hero photo
+// while the visitor moves the mouse (or drags a finger).
 (() => {
   const SOIL = ["#4a3a2c", "#5b4636", "#6e5440", "#7a5c45", "#8b6b4f", "#a68a6d"];
   const PEBBLE = ["#9c8468", "#b29a7c", "#7d6a55"];
-  const TRAIL_SOIL = ["#4e3219", "#5a3a1e", "#6b4423", "#7a4e2a", "#8a5a32"]; // warm browns, no greys
 
-  // Trail
-  const LIFE = 2600;   // ms until a speck has fully faded
-  const MAX = 5000;    // cap on live specks
-  const STEP = 3;      // px between stamps along the path
-  const WIDTH = 9;     // half-width of the path in px
-  const HAS_MOUSE = matchMedia("(pointer: fine)").matches;
-
-  // Crumbs
   const GRAVITY = 1100;     // px/s²
   const TRICKLE_EVERY = [500, 1800]; // ms between little bursts
   const LOOSE_PER_SEC = 7;  // single crumbs in between bursts
 
   const canvas = document.createElement("canvas");
-  canvas.className = "dirt-trail";
+  canvas.className = "dirt-crumbs";
   canvas.setAttribute("aria-hidden", "true");
   // Styled here rather than in the CSS: if the canvas ever renders without
   // these (e.g. a stale cached stylesheet), it sits in the page at its full
@@ -36,37 +26,24 @@
   // ---------------------------------------------------------------------------
   // Photo geometry
   //
-  // Each photo has a mask (opaque on the empty background, transparent over the
-  // anchor) and the outline of the anchor's underside, both in 0–1 image
-  // coordinates. Generated from the photos; redo them if a photo changes.
+  // For each photo: its pixel size and the outline of the anchor's underside in
+  // 0–1 image coordinates (traced from the photo; redo it if a photo changes).
   // The narrow set must match the image the CSS swaps in at ≤1024px.
   const photo = document.querySelector(".hero-img");
   const narrow = matchMedia("(max-width: 1024px)");
   const PHOTOS = {
     wide: {
-      mask: loadMask("public/img/anker-mask.png"),
+      size: [3075, 1684],
       drip: [[.1688,.6388],[.1854,.6768],[.2021,.7072],[.2188,.7338],[.2354,.749],[.2521,.7643],[.2687,.7757],[.2854,.7833],[.3021,.7909],[.3187,.7985],[.3354,.8061],[.3521,.8137],[.3688,.8213],[.3854,.8251],[.4021,.8327],[.4188,.8441],[.4354,.8517],[.4521,.8669],[.4688,.8745],[.4854,.8897],[.5021,.9354],[.5188,.8783],[.5354,.8669],[.5521,.8631],[.5687,.8479],[.5854,.8365],[.6021,.8289],[.6188,.8175],[.6354,.8289],[.6521,.8099],[.6687,.7985],[.6854,.7947],[.7021,.7833],[.7188,.8099],[.7354,.7681],[.7521,.7529],[.7688,.7338],[.7854,.711],[.8021,.6806],[.8187,.6426]],
     },
     narrow: {
-      mask: loadMask("public/img/anker-mask-mobile.png"),
+      size: [3070, 3977],
       drip: [[.1667,.8197],[.1833,.8348],[.2,.8476],[.2167,.8584],[.2333,.867],[.25,.8734],[.2667,.8777],[.2833,.8798],[.3,.8841],[.3167,.8863],[.3333,.8884],[.35,.8927],[.3667,.897],[.3833,.8991],[.4,.9056],[.4167,.9056],[.4333,.912],[.45,.9206],[.4667,.9185],[.4833,.927],[.5,.9464],[.5167,.9227],[.5333,.9206],[.55,.9142],[.5667,.9142],[.5833,.9142],[.6,.9056],[.6167,.897],[.6333,.8991],[.65,.8906],[.6667,.8863],[.6833,.8841],[.7,.8798],[.7167,.8927],[.7333,.8755],[.75,.867],[.7667,.8605],[.7833,.8498],[.8,.8369],[.8167,.8219]],
     },
   };
   let place = null; // where the photo lands on screen, mirroring object-fit: cover
 
-  function loadMask(src) {
-    const img = new Image();
-    img.onload = layout;
-    img.src = src;
-    return img;
-  }
-
   const currentPhoto = () => (narrow.matches ? PHOTOS.narrow : PHOTOS.wide);
-
-  function currentMask() {
-    const m = currentPhoto().mask;
-    return m.complete && m.naturalWidth ? m : null;
-  }
 
   // Turn a computed object-position component ("45%", "center", "12px") into a 0–1 fraction.
   function posFraction(v, free) {
@@ -78,12 +55,12 @@
   }
 
   function layout() {
-    const m = currentMask();
-    if (!photo || !m) { place = null; return; }
+    if (!photo) { place = null; return; }
+    const [iw, ih] = currentPhoto().size;
     const r = photo.getBoundingClientRect();
-    const scale = Math.max(r.width / m.naturalWidth, r.height / m.naturalHeight);
-    const w = m.naturalWidth * scale;
-    const h = m.naturalHeight * scale;
+    const scale = Math.max(r.width / iw, r.height / ih);
+    const w = iw * scale;
+    const h = ih * scale;
     const [px = "50%", py = "50%"] = getComputedStyle(photo).objectPosition.split(" ");
     place = {
       x: r.left + (r.width - w) * posFraction(px, r.width - w),
@@ -102,102 +79,6 @@
   }
   resize();
   addEventListener("resize", resize);
-
-  // ---------------------------------------------------------------------------
-  // Trail
-
-  const specks = [];
-  let last = null;
-
-  // Near the top navigation (newsletter, email) the dirt gets very faint, so the
-  // text stays readable. It fades back to full strength within TEXT_FADE px.
-  const navText = document.querySelectorAll(".brand, .nav-links > *");
-  const TEXT_FADE = 15;   // px
-  const TEXT_MIN = 0.12;  // strength right on the text
-  let textRects = [];
-
-  function textFade(x, y) {
-    let d = Infinity;
-    for (const r of textRects) {
-      const dx = Math.max(r.left - x, 0, x - r.right);
-      const dy = Math.max(r.top - y, 0, y - r.bottom);
-      d = Math.min(d, Math.hypot(dx, dy));
-    }
-    if (d >= TEXT_FADE) return 1;
-    const k = d / TEXT_FADE;
-    return TEXT_MIN + (1 - TEXT_MIN) * k * k * (3 - 2 * k); // smooth ramp
-  }
-
-  function add(s) {
-    s.a *= textFade(s.x, s.y);
-    specks.push(s);
-  }
-
-  function stamp(x, y, dx, dy, t) {
-    // Only brown dots of soil scattered across the path, denser in the middle.
-    for (let i = 0; i < 7; i++) {
-      const off = (Math.random() + Math.random() - 1) * WIDTH;
-      const along = rand(-STEP, STEP);
-      add({
-        x: x - dy * off + dx * along,
-        y: y + dx * off + dy * along,
-        r: rand(0.5, 2.2),
-        c: pick(TRAIL_SOIL),
-        a: rand(0.55, 0.95),
-        t,
-      });
-    }
-  }
-
-  if (HAS_MOUSE) {
-    addEventListener("mousemove", (e) => {
-      const now = performance.now();
-      if (!last) {
-        last = { x: e.clientX, y: e.clientY };
-        return;
-      }
-      const vx = e.clientX - last.x;
-      const vy = e.clientY - last.y;
-      const dist = Math.hypot(vx, vy);
-      const steps = Math.floor(dist / STEP);
-      if (!steps) return;
-
-      const dx = vx / dist;
-      const dy = vy / dist;
-      textRects = Array.from(navText, (el) => el.getBoundingClientRect());
-      for (let i = 1; i <= steps; i++) {
-        stamp(last.x + dx * STEP * i, last.y + dy * STEP * i, dx, dy, now);
-      }
-      last = { x: last.x + dx * STEP * steps, y: last.y + dy * STEP * steps };
-      if (specks.length > MAX) specks.splice(0, specks.length - MAX);
-    });
-    document.addEventListener("mouseleave", () => { last = null; });
-  }
-
-  function drawTrail(now) {
-    // Specks are stored oldest first, so drop the expired ones from the front.
-    let dead = 0;
-    while (dead < specks.length && now - specks[dead].t > LIFE) dead++;
-    if (dead) specks.splice(0, dead);
-    if (!specks.length) return;
-
-    for (const s of specks) {
-      const k = 1 - (now - s.t) / LIFE;             // 1 → 0 over its life
-      ctx.globalAlpha = s.a * Math.min(1, k * 2.5); // hold, then fade out
-      ctx.fillStyle = s.c;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // Keep only the dirt that lies on the background, not on the anchor.
-    const m = currentMask();
-    if (m && place) {
-      ctx.globalCompositeOperation = "destination-in";
-      ctx.drawImage(m, place.x, place.y, place.w, place.h);
-      ctx.globalCompositeOperation = "source-over";
-    }  }
 
   // ---------------------------------------------------------------------------
   // Crumbs falling off the anchor
@@ -303,8 +184,7 @@
 
     updateCrumbs(now, dt);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    drawTrail(now);  // masked to the background
-    drawCrumbs();    // drawn after the mask, so they start right at the anchor
+    drawCrumbs();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
