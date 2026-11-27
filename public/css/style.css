@@ -133,6 +133,23 @@ html, body{
   .nav{
     position: fixed;
     padding: 14px 16px;
+    align-items: flex-start;
+  }
+
+  /* Stack the newsletter link under the email in the top-right corner. */
+  .nav-links{
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+
+  .contact-email{
+    order: -1;
+  }
+
+  /* Same vertical padding as the links, so the name lines up with the email. */
+  .brand{
+    padding: 6px 0;
   }
 
   .hero-img{
